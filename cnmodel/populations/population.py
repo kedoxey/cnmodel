@@ -162,19 +162,30 @@ class Population(object):
         
         if self._syn_opts:
             post_opts = self._syn_opts[pop.type] if (pop.type in self._syn_opts) else None
+            if 'mix' in self._syn_opts.keys():
+                post_opts = {}
         else:
             post_opts = None
         pre_cells = pop.select(size=size, create=False, **dist)
         for j in pre_cells:
-            # TODO: apply hf to cells in hearing loss range
-            # if pre_cell.cf in hearing loss range and post_cell is pyramidal, multiply weight by hf in syn_opts
             pre_cell = pop.get_cell(j)
             # use default settings for connecting these. 
             pre_cf = pop._get_cf_array(pop.species)[j]
+            ### MIX III/IV POPULATION SYNAPTIC WEIGHTS ###
+            response_type = ''
+            if ('pyramidal' in self.type) and ('mix' in self._syn_opts.keys()):
+                cf = list(self._syn_opts['mix']['assignments'].keys())[np.argmin(np.abs(cell_cf - list(self._syn_opts['mix']['assignments'].keys())))]
+                response_type = self._syn_opts['mix']['assignments'][cf]
+                post_opts['weight'] = self._syn_opts['mix'][response_type][pop.type]
+            ### HEARING LOSS SYNAPTIC WEIGHTS ###
             if ('pyramidal' in self.type) and (cell_cf >= self._loss_limit):  
-                if (cell_cf >= self._loss_limit) and (pre_cf >= self._loss_limit): # !HF IMPLEMENTATION HERE! (pre_cf >= self._loss_limit) and
-                    if pop.type in self._syn_opts['hf_loss'].keys():
-                        post_opts['weight'] = self._syn_opts['hf_loss'][pop.type] 
+                if (cell_cf >= self._loss_limit):  # and (pre_cf >= self._loss_limit): # !HF IMPLEMENTATION HERE! (pre_cf >= self._loss_limit) and
+                    if 'mix' in self._syn_opts.keys():
+                        if pop.type in self._syn_opts['hf_loss'][response_type].keys():
+                            post_opts['weight'] = self._syn_opts['hf_loss'][response_type][pop.type]
+                    else:
+                        if pop.type in self._syn_opts['hf_loss'].keys():
+                            post_opts['weight'] = self._syn_opts['hf_loss'][pop.type]
                         # print(f"HF SYN WEIGHT: {pop.type} {post_opts['weight']}")
                         print(f"PRE-CELL: {pop.type} {pre_cf}")
             pre_cell.connect(cell, type=self._synapsetype, post_opts=post_opts)
